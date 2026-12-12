@@ -1,0 +1,46 @@
+name: APK olustur
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm install
+      - run: npx cap add android
+      - name: Bildirim izinlerini ekle
+        run: |
+          f=android/app/src/main/AndroidManifest.xml
+          for p in POST_NOTIFICATIONS SCHEDULE_EXACT_ALARM VIBRATE RECEIVE_BOOT_COMPLETED; do
+            grep -q "android.permission.$p" $f || sed -i "s#</manifest>#    <uses-permission android:name=\"android.permission.$p\" />\n</manifest>#" $f
+          done
+      - name: Su paneli (yerel kod)
+        run: bash scripts/su_paneli.sh
+      - name: Ozel bildirim sesi
+        run: |
+          if ls ses/bildirim.* >/dev/null 2>&1; then
+            f=$(ls ses/bildirim.* | head -1)
+            ext="${f##*.}"
+            mkdir -p android/app/src/main/res/raw
+            cp "$f" "android/app/src/main/res/raw/bildirim.$ext"
+            echo "{\"ses\":\"bildirim.$ext\"}" > www/ozel-ses.json
+          fi
+      - run: npx cap sync android
+      - name: Derle
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug || { echo "::warning::Su paneli derlenemedi, panelsiz derleniyor"; bash ../scripts/su_paneli_kaldir.sh; ./gradlew assembleDebug; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: planlayici-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk

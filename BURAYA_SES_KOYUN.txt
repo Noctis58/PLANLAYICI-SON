@@ -1,0 +1,1 @@
+Kendi bildirim sesini buraya bildirim.mp3 (veya bildirim.wav / bildirim.ogg) adıyla koy. Kısa olsun (en fazla birkaç saniye). Dosya adı küçük harf olmalı.
